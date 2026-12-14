@@ -26,6 +26,7 @@ class Mailbox(Protocol):
 @dataclass
 class RunStats:
     imported: int = 0
+    ignored: int = 0
     failed: int = 0
 
 
@@ -42,23 +43,31 @@ class Processor:
         stats = RunStats()
         for uid in self._mailbox.uids():
             try:
-                self._process(uid)
+                imported = self._process(uid)
             except Exception:
                 stats.failed += 1
                 logger.exception("failed to process message uid=%s", uid.decode())
             else:
-                stats.imported += 1
+                if imported:
+                    stats.imported += 1
+                else:
+                    stats.ignored += 1
         return stats
 
-    def _process(self, uid: bytes) -> None:
+    def _process(self, uid: bytes) -> bool:
+        """Handle one message. Returns False if its feed is disabled and nothing was imported."""
         mail = parse_mail(self._mailbox.fetch(uid))
         route = route_mail(mail, self._settings)
         feed_id, created = self._registry.resolve(route.key, route.title, route.site_url)
+        if self._registry.is_disabled(feed_id):
+            self._mailbox.dispose(uid)
+            return False
         if created and route.named_after_sender:
             # One second earlier, so that the hint sorts before the first issue.
             self._import_welcome(feed_id, mail.published_at - 1)
         self._client.import_entry(feed_id, self._entry(mail, route))
         self._mailbox.dispose(uid)
+        return True
 
     def _import_welcome(self, feed_id: int, published_at: int) -> None:
         try:

@@ -141,6 +141,16 @@ class ProcessorTest(unittest.TestCase):
         self.assertEqual((stats.imported, stats.failed), (1, 1))
         self.assertEqual(mailbox.archived, [b"2"])
 
+    def test_disabled_feed_discards_mail_without_importing(self):
+        url = "https://example.org/empty.atom?feed=sender%3Anews%40example.com"
+        client = FakeClient(feeds=[{"id": 5, "feed_url": url, "disabled": True}])
+        mailbox, processor = build({b"1": make_mail()}, client)
+        stats = processor.run()
+
+        self.assertEqual((stats.imported, stats.ignored, stats.failed), (0, 1, 0))
+        self.assertEqual(client.entries, [])
+        self.assertEqual(mailbox.archived, [b"1"])
+
     def test_failing_rename_hint_does_not_fail_the_message(self):
         client = FakeClient()
         mailbox, processor = build({b"1": make_mail()}, client)

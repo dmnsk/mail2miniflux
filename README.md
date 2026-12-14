@@ -63,6 +63,9 @@ Then run it every 15 minutes (`crontab -e`):
 
 Confirmation mails (double opt-in) show up in the sender's feed. Open the link there to finish subscribing.
 
+To unsubscribe, use the link in the newsletter. To ignore a sender, check "Do not refresh this feed"
+in the feed settings in Miniflux. Their mails are then archived or deleted without being imported.
+
 ## Update
 
 ```bash

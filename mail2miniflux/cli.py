@@ -56,7 +56,7 @@ def _run(settings: Settings) -> int:
         logger.error("run aborted: %s", exc)
         return EXIT_FAILURE
 
-    logger.info("imported=%d failed=%d", stats.imported, stats.failed)
+    logger.info("imported=%d ignored=%d failed=%d", stats.imported, stats.ignored, stats.failed)
     return EXIT_FAILURE if stats.failed else EXIT_OK
 
 
