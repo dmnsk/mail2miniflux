@@ -31,6 +31,8 @@ class FakeClient:
         self.created_categories = []
         self.renamed = []
         self.entries = []
+        self.site_urls = []
+        self.refreshed = []
 
     def feeds(self):
         return self.existing_feeds
@@ -48,6 +50,12 @@ class FakeClient:
 
     def rename_feed(self, feed_id, title):
         self.renamed.append((feed_id, title))
+
+    def set_site_url(self, feed_id, site_url):
+        self.site_urls.append((feed_id, site_url))
+
+    def refresh_feed(self, feed_id):
+        self.refreshed.append(feed_id)
 
     def import_entry(self, feed_id, entry):
         if self.fail_import:
@@ -72,6 +80,8 @@ class ProcessorTest(unittest.TestCase):
         self.assertEqual(client.created_categories, ["Newsletter"])
         self.assertEqual(client.created_feeds, [("https://example.org/empty.atom?feed=sender%3Anews%40example.com", 7)])
         self.assertEqual(client.renamed, [(101, "Example News")])
+        self.assertEqual(client.site_urls, [(101, "https://example.com")])
+        self.assertEqual(client.refreshed, [101])
         (hint_feed_id, hint), (feed_id, entry) = client.entries
         self.assertEqual(hint_feed_id, 101)
         self.assertEqual(hint["external_id"], "mail2miniflux:welcome:101")
@@ -153,6 +163,19 @@ class ProcessorTest(unittest.TestCase):
 
         self.assertEqual((stats.imported, stats.failed), (1, 0))
         self.assertEqual(mailbox.archived, [b"1"])
+
+    def test_failing_icon_does_not_fail_the_message(self):
+        client = FakeClient()
+        mailbox, processor = build({b"1": make_mail()}, client)
+
+        def fail(feed_id):
+            raise MinifluxError("boom")
+
+        client.refresh_feed = fail
+        with self.assertLogs("mail2miniflux.feeds", level="WARNING"):
+            stats = processor.run()
+
+        self.assertEqual((stats.imported, stats.failed), (1, 0))
 
 
 if __name__ == "__main__":

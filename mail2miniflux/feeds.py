@@ -4,7 +4,7 @@ import logging
 from typing import Dict, Optional, Tuple
 from urllib.parse import urlencode
 
-from .miniflux import MinifluxClient
+from .miniflux import MinifluxClient, MinifluxError
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +17,7 @@ class FeedRegistry:
         self._category_id: Optional[int] = None
         self._feed_ids: Optional[Dict[str, int]] = None
 
-    def resolve(self, key: str, title: str) -> Tuple[int, bool]:
+    def resolve(self, key: str, title: str, site_url: Optional[str] = None) -> Tuple[int, bool]:
         """Return the feed id and whether the feed was created by this call."""
         feed_url = self._feed_url(key)
         feed_ids = self._known_feeds()
@@ -27,7 +27,16 @@ class FeedRegistry:
             self._client.rename_feed(feed_id, title)
             feed_ids[feed_url] = feed_id
             logger.info("created feed %r", title)
+            if site_url:
+                self._set_icon(feed_id, site_url)
         return feed_ids[feed_url], created
+
+    def _set_icon(self, feed_id: int, site_url: str) -> None:
+        try:
+            self._client.set_site_url(feed_id, site_url)
+            self._client.refresh_feed(feed_id)
+        except MinifluxError as exc:
+            logger.warning("could not set the icon of feed %d: %s", feed_id, exc)
 
     def _feed_url(self, key: str) -> str:
         separator = "&" if "?" in self._placeholder_feed_url else "?"

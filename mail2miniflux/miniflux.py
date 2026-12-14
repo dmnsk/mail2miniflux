@@ -34,6 +34,13 @@ class MinifluxClient:
     def rename_feed(self, feed_id: int, title: str) -> None:
         self._request("PUT", f"/feeds/{feed_id}", {"title": title})
 
+    def set_site_url(self, feed_id: int, site_url: str) -> None:
+        self._request("PUT", f"/feeds/{feed_id}", {"site_url": site_url})
+
+    def refresh_feed(self, feed_id: int) -> None:
+        # A forced refresh also makes Miniflux fetch the icon again.
+        self._request("PUT", f"/feeds/{feed_id}/refresh?force=true")
+
     def import_entry(self, feed_id: int, entry: Dict[str, Any]) -> None:
         self._request("POST", f"/feeds/{feed_id}/entries/import", entry)
 

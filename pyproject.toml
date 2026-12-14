@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mail2miniflux"
-version = "0.2.0"
+version = "0.3.0"
 description = "Import email newsletters from an IMAP mailbox into Miniflux"
 readme = "README.md"
 requires-python = ">=3.9"

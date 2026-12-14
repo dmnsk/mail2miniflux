@@ -53,7 +53,7 @@ class Processor:
     def _process(self, uid: bytes) -> None:
         mail = parse_mail(self._mailbox.fetch(uid))
         route = route_mail(mail, self._settings)
-        feed_id, created = self._registry.resolve(route.key, route.title)
+        feed_id, created = self._registry.resolve(route.key, route.title, route.site_url)
         if created and route.named_after_sender:
             # One second earlier, so that the hint sorts before the first issue.
             self._import_welcome(feed_id, mail.published_at - 1)

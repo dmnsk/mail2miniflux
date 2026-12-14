@@ -1,7 +1,7 @@
 import unittest
 
 from mail2miniflux.message import parse_mail
-from mail2miniflux.routing import route_mail
+from mail2miniflux.routing import route_mail, website_url
 
 from .helpers import make_mail, make_rule, make_settings
 
@@ -33,6 +33,12 @@ class RouteMailTest(unittest.TestCase):
     def test_disabled_confirmation_pattern(self):
         route = route_mail(parse_mail(make_mail(subject="Please confirm")), make_settings(confirmation=None))
         self.assertEqual(route.key, "sender:news@example.com")
+
+    def test_website_url_drops_mail_subdomains(self):
+        self.assertEqual(website_url("a@news.example.com"), "https://example.com")
+        self.assertEqual(website_url("a@blog.example.com"), "https://blog.example.com")
+        self.assertEqual(website_url("a@mail.de"), "https://mail.de")
+        self.assertIsNone(website_url("unknown"))
 
 
 if __name__ == "__main__":
