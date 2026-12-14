@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from typing import Any, Dict, List, Protocol
+
+from .config import Settings
+from .feeds import FeedRegistry
+from .message import ParsedMail, parse_mail
+from .miniflux import MinifluxClient, MinifluxError
+from .render import build_content, build_entry_url
+from .routing import Route, route_mail
+from .welcome import welcome_entry
+
+logger = logging.getLogger(__name__)
+
+
+class Mailbox(Protocol):
+    def uids(self) -> List[bytes]: ...
+
+    def fetch(self, uid: bytes) -> bytes: ...
+
+    def dispose(self, uid: bytes) -> None: ...
+
+
+@dataclass
+class RunStats:
+    imported: int = 0
+    failed: int = 0
+
+
+class Processor:
+    def __init__(
+        self, settings: Settings, mailbox: Mailbox, client: MinifluxClient, registry: FeedRegistry
+    ) -> None:
+        self._settings = settings
+        self._mailbox = mailbox
+        self._client = client
+        self._registry = registry
+
+    def run(self) -> RunStats:
+        stats = RunStats()
+        for uid in self._mailbox.uids():
+            try:
+                self._process(uid)
+            except Exception:
+                stats.failed += 1
+                logger.exception("failed to process message uid=%s", uid.decode())
+            else:
+                stats.imported += 1
+        return stats
+
+    def _process(self, uid: bytes) -> None:
+        mail = parse_mail(self._mailbox.fetch(uid))
+        route = route_mail(mail, self._settings)
+        feed_id, created = self._registry.resolve(route.key, route.title)
+        if created and route.named_after_sender:
+            # One second earlier, so that the hint sorts before the first issue.
+            self._import_welcome(feed_id, mail.published_at - 1)
+        self._client.import_entry(feed_id, self._entry(mail, route))
+        self._mailbox.dispose(uid)
+
+    def _import_welcome(self, feed_id: int, published_at: int) -> None:
+        try:
+            self._client.import_entry(feed_id, welcome_entry(feed_id, published_at))
+        except MinifluxError as exc:
+            logger.warning("could not add the rename hint to feed %d: %s", feed_id, exc)
+
+    def _entry(self, mail: ParsedMail, route: Route) -> Dict[str, Any]:
+        return {
+            "url": build_entry_url(mail),
+            "title": mail.subject,
+            "content": build_content(mail, route.mode, self._settings.max_inline_image_bytes),
+            "author": mail.sender_name,
+            "published_at": mail.published_at,
+            "status": "unread",
+            "external_id": mail.message_id,
+        }

@@ -1,0 +1,159 @@
+import unittest
+
+from mail2miniflux.feeds import FeedRegistry
+from mail2miniflux.miniflux import MinifluxError
+from mail2miniflux.processor import Processor
+
+from .helpers import make_mail, make_settings
+
+
+class FakeMailbox:
+    def __init__(self, messages):
+        self.messages = messages
+        self.archived = []
+
+    def uids(self):
+        return list(self.messages)
+
+    def fetch(self, uid):
+        return self.messages[uid]
+
+    def dispose(self, uid):
+        self.archived.append(uid)
+
+
+class FakeClient:
+    def __init__(self, feeds=(), categories=(), fail_import=False):
+        self.existing_feeds = list(feeds)
+        self.existing_categories = list(categories)
+        self.fail_import = fail_import
+        self.created_feeds = []
+        self.created_categories = []
+        self.renamed = []
+        self.entries = []
+
+    def feeds(self):
+        return self.existing_feeds
+
+    def categories(self):
+        return self.existing_categories
+
+    def create_category(self, title):
+        self.created_categories.append(title)
+        return 7
+
+    def create_feed(self, feed_url, category_id):
+        self.created_feeds.append((feed_url, category_id))
+        return 100 + len(self.created_feeds)
+
+    def rename_feed(self, feed_id, title):
+        self.renamed.append((feed_id, title))
+
+    def import_entry(self, feed_id, entry):
+        if self.fail_import:
+            raise RuntimeError("boom")
+        self.entries.append((feed_id, entry))
+
+
+def build(messages, client):
+    settings = make_settings()
+    mailbox = FakeMailbox(messages)
+    registry = FeedRegistry(client, settings.miniflux.category, settings.miniflux.placeholder_feed_url)
+    return mailbox, Processor(settings, mailbox, client, registry)
+
+
+class ProcessorTest(unittest.TestCase):
+    def test_creates_feed_imports_entry_and_archives(self):
+        client = FakeClient()
+        mailbox, processor = build({b"1": make_mail()}, client)
+        stats = processor.run()
+
+        self.assertEqual((stats.imported, stats.failed), (1, 0))
+        self.assertEqual(client.created_categories, ["Newsletter"])
+        self.assertEqual(client.created_feeds, [("https://example.org/empty.atom?feed=sender%3Anews%40example.com", 7)])
+        self.assertEqual(client.renamed, [(101, "Example News")])
+        (hint_feed_id, hint), (feed_id, entry) = client.entries
+        self.assertEqual(hint_feed_id, 101)
+        self.assertEqual(hint["external_id"], "mail2miniflux:welcome:101")
+        self.assertEqual(hint["published_at"], entry["published_at"] - 1)
+        self.assertIn("https://github.com/dmnsk/mail2miniflux", hint["content"])
+        self.assertEqual(feed_id, 101)
+        self.assertEqual(entry["title"], "Issue 1")
+        self.assertEqual(entry["status"], "unread")
+        self.assertEqual(entry["external_id"], "<issue-1@example.com>")
+        self.assertEqual(mailbox.archived, [b"1"])
+
+    def test_reuses_existing_feed_and_category(self):
+        url = "https://example.org/empty.atom?feed=sender%3Anews%40example.com"
+        client = FakeClient(feeds=[{"id": 5, "feed_url": url}], categories=[{"id": 3, "title": "Newsletter"}])
+        _, processor = build({b"1": make_mail(), b"2": make_mail(message_id="<issue-2@example.com>")}, client)
+        processor.run()
+
+        self.assertEqual(client.created_feeds, [])
+        self.assertEqual(client.created_categories, [])
+        self.assertEqual([feed_id for feed_id, _ in client.entries], [5, 5])
+
+    def test_creates_one_feed_per_sender(self):
+        client = FakeClient()
+        messages = {b"1": make_mail(), b"2": make_mail(message_id="<2@example.com>")}
+        _, processor = build(messages, client)
+        processor.run()
+        self.assertEqual(len(client.created_feeds), 1)
+        self.assertEqual(len(client.entries), 3)
+
+    def test_failed_message_stays_in_mailbox(self):
+        client = FakeClient(fail_import=True)
+        mailbox, processor = build({b"1": make_mail()}, client)
+        with self.assertLogs("mail2miniflux.processor", level="ERROR"):
+            stats = processor.run()
+
+        self.assertEqual((stats.imported, stats.failed), (0, 1))
+        self.assertEqual(mailbox.archived, [])
+
+    def test_failure_does_not_stop_remaining_messages(self):
+        client = FakeClient()
+        mailbox, processor = build({b"1": make_mail(), b"2": make_mail(message_id="<2@example.com>")}, client)
+        original = client.import_entry
+        calls = []
+
+        def flaky(feed_id, entry):
+            if entry["external_id"].startswith("mail2miniflux:welcome:"):
+                return
+            calls.append(entry["title"])
+            if len(calls) == 1:
+                raise RuntimeError("boom")
+            original(feed_id, entry)
+
+        client.import_entry = flaky
+        with self.assertLogs("mail2miniflux.processor", level="ERROR"):
+            stats = processor.run()
+
+        self.assertEqual((stats.imported, stats.failed), (1, 1))
+        self.assertEqual(mailbox.archived, [b"2"])
+
+    def test_confirmation_feed_gets_no_rename_hint(self):
+        client = FakeClient()
+        _, processor = build({b"1": make_mail(subject="Please confirm")}, client)
+        processor.run()
+        self.assertEqual([entry["title"] for _, entry in client.entries], ["Please confirm"])
+
+    def test_failing_rename_hint_does_not_fail_the_message(self):
+        client = FakeClient()
+        mailbox, processor = build({b"1": make_mail()}, client)
+        original = client.import_entry
+
+        def reject_hint(feed_id, entry):
+            if entry["external_id"].startswith("mail2miniflux:welcome:"):
+                raise MinifluxError("boom")
+            original(feed_id, entry)
+
+        client.import_entry = reject_hint
+        with self.assertLogs("mail2miniflux.processor", level="WARNING"):
+            stats = processor.run()
+
+        self.assertEqual((stats.imported, stats.failed), (1, 0))
+        self.assertEqual(mailbox.archived, [b"1"])
+
+
+if __name__ == "__main__":
+    unittest.main()
