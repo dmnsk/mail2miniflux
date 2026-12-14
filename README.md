@@ -5,6 +5,7 @@
 Newsletters: the things you signed up for with enthusiasm and now find wedged between two invoices.
 This tool moves them from your IMAP mailbox to [Miniflux](https://miniflux.app), where reading is voluntary.
 Each sender gets its own feed, with the icon of the sender's website where there is one.
+All feeds are collected in the Miniflux category `Newsletter`, which is created if it does not exist yet.
 
 Strictly speaking it imports *any* email, including your aunt's holiday photos. She can have a feed too,
 but that is probably not what you want. Imported mails are moved to the folder `Processed`,
