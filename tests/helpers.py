@@ -10,7 +10,6 @@ from mail2miniflux.config import (
     MinifluxSettings,
     Rule,
     Settings,
-    DEFAULT_CONFIRMATION_PATTERN,
 )
 
 import re
@@ -22,14 +21,12 @@ PNG = (
 )
 
 
-def make_settings(rules=(), mode: str = "html", confirmation: Optional[str] = DEFAULT_CONFIRMATION_PATTERN) -> Settings:
+def make_settings(rules=(), mode: str = "html") -> Settings:
     return Settings(
         imap=ImapSettings("imap.example.org", "user", "secret", 993, "ssl", "INBOX", "Processed", "archive"),
         miniflux=MinifluxSettings("https://rss.example.org", "token", "https://example.org/empty.atom", "Newsletter", 30),
         mode=mode,
         max_inline_image_bytes=512000,
-        confirmation_pattern=re.compile(confirmation, re.IGNORECASE) if confirmation else None,
-        confirmation_feed_title="Newsletter confirmations",
         rules=tuple(rules),
     )
 

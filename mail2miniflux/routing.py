@@ -7,7 +7,6 @@ from typing import Optional
 from .config import Settings
 from .message import ParsedMail
 
-CONFIRMATION_KEY = "confirmations"
 # Subdomains that are only used for sending mail and usually have no website of their own.
 MAIL_LABELS = {"e", "em", "email", "info", "m", "mail", "mailer", "news", "newsletter", "newsletters", "post", "send"}
 HOSTNAME = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
@@ -23,8 +22,6 @@ class Route:
 
 
 def route_mail(mail: ParsedMail, settings: Settings) -> Route:
-    if settings.confirmation_pattern and settings.confirmation_pattern.search(mail.subject):
-        return Route(CONFIRMATION_KEY, settings.confirmation_feed_title, settings.mode)
     for rule in settings.rules:
         if rule.match_from.search(mail.sender_address):
             return Route(f"rule:{rule.name}", rule.title or mail.sender_name, rule.mode or settings.mode, not rule.title, website_url(mail.sender_address))

@@ -10,7 +10,6 @@ MODES = ("html", "text")
 SECURITY_MODES = ("ssl", "starttls")
 AFTER_IMPORT_ACTIONS = ("archive", "delete")
 RULE_PREFIX = "rule:"
-DEFAULT_CONFIRMATION_PATTERN = r"confirm|verif|activate|opt[- ]?in|best[äa]tig|aktivier"
 
 
 class ConfigError(Exception):
@@ -52,8 +51,6 @@ class Settings:
     miniflux: MinifluxSettings
     mode: str
     max_inline_image_bytes: int
-    confirmation_pattern: Optional[Pattern[str]]
-    confirmation_feed_title: str
     rules: Tuple[Rule, ...]
 
 
@@ -72,8 +69,6 @@ def load_settings(path: Path) -> Settings:
         miniflux=_miniflux_settings(_section(parser, "miniflux")),
         mode=_choice(processing, "mode", MODES, "html"),
         max_inline_image_bytes=_integer(processing, "max_inline_image_bytes", 512000),
-        confirmation_pattern=_confirmation_pattern(processing),
-        confirmation_feed_title=processing.get("confirmation_feed_title", "Newsletter confirmations"),
         rules=tuple(_rules(parser)),
     )
 
@@ -142,11 +137,6 @@ def _miniflux_settings(section: configparser.SectionProxy) -> MinifluxSettings:
         category=section.get("category", "Newsletter").strip(),
         timeout=_integer(section, "timeout", 30),
     )
-
-
-def _confirmation_pattern(section: configparser.SectionProxy) -> Optional[Pattern[str]]:
-    value = section.get("confirmation_pattern", DEFAULT_CONFIRMATION_PATTERN).strip()
-    return _regex(value, "confirmation_pattern") if value else None
 
 
 def _rules(parser: configparser.ConfigParser):

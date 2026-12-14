@@ -141,12 +141,6 @@ class ProcessorTest(unittest.TestCase):
         self.assertEqual((stats.imported, stats.failed), (1, 1))
         self.assertEqual(mailbox.archived, [b"2"])
 
-    def test_confirmation_feed_gets_no_rename_hint(self):
-        client = FakeClient()
-        _, processor = build({b"1": make_mail(subject="Please confirm")}, client)
-        processor.run()
-        self.assertEqual([entry["title"] for _, entry in client.entries], ["Please confirm"])
-
     def test_failing_rename_hint_does_not_fail_the_message(self):
         client = FakeClient()
         mailbox, processor = build({b"1": make_mail()}, client)

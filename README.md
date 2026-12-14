@@ -61,7 +61,7 @@ Then run it every 15 minutes (`crontab -e`):
 */15 * * * * $HOME/.local/bin/mail2miniflux
 ```
 
-Confirmation mails (double opt-in) show up in the feed "Newsletter confirmations".
+Confirmation mails (double opt-in) show up in the sender's feed. Open the link there to finish subscribing.
 
 ## Update
 

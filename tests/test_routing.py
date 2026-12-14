@@ -22,16 +22,8 @@ class RouteMailTest(unittest.TestCase):
         second = route_mail(parse_mail(make_mail(sender="b@example.com")), settings)
         self.assertEqual(first.key, second.key)
 
-    def test_confirmation_subject_goes_to_confirmation_feed(self):
+    def test_confirmation_mail_goes_to_the_sender_feed(self):
         route = route_mail(parse_mail(make_mail(subject="Please confirm your subscription")), make_settings())
-        self.assertEqual(route.key, "confirmations")
-
-    def test_german_confirmation_subject(self):
-        route = route_mail(parse_mail(make_mail(subject="Bitte bestätigen Sie Ihre Anmeldung")), make_settings())
-        self.assertEqual(route.key, "confirmations")
-
-    def test_disabled_confirmation_pattern(self):
-        route = route_mail(parse_mail(make_mail(subject="Please confirm")), make_settings(confirmation=None))
         self.assertEqual(route.key, "sender:news@example.com")
 
     def test_website_url_drops_mail_subdomains(self):
