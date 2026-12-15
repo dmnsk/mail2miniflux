@@ -57,7 +57,7 @@ class FeedRegistry:
     def _category(self) -> int:
         if self._category_id is None:
             for category in self._client.categories():
-                if category["title"] == self._category_title:
+                if category["title"].casefold() == self._category_title.casefold():
                     self._category_id = category["id"]
                     break
             else:

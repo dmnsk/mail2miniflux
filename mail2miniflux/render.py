@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import base64
+import logging
 import re
 from html import escape, unescape
 from typing import Dict, Optional
 from urllib.parse import quote, unquote
 
+from .clean import clean_html
 from .message import InlineImage, ParsedMail
+
+logger = logging.getLogger(__name__)
 
 CID_SOURCE = re.compile(r"""(src\s*=\s*["'])cid:([^"']+)(["'])""", re.IGNORECASE)
 ANCHOR = re.compile(r"""<a\s[^>]*?href\s*=\s*["'](https?://[^"']+)["'][^>]*>(.*?)</a>""", re.IGNORECASE | re.DOTALL)
@@ -25,9 +29,17 @@ def build_content(mail: ParsedMail, mode: str, max_inline_image_bytes: int) -> s
         if not body:
             continue
         if kind == "html":
-            return embed_inline_images(body, mail.images, max_inline_image_bytes)
+            return embed_inline_images(tidy(body), mail.images, max_inline_image_bytes)
         return text_to_html(body)
     return ""
+
+
+def tidy(html: str) -> str:
+    try:
+        return clean_html(html)
+    except Exception as exc:
+        logger.warning("could not tidy the HTML, importing it as it is: %r", exc)
+        return html
 
 
 def build_entry_url(mail: ParsedMail) -> str:

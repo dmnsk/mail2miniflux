@@ -60,7 +60,8 @@ class MinifluxClient:
             with urllib.request.urlopen(request, timeout=self._timeout) as response:
                 raw = response.read()
         except urllib.error.HTTPError as exc:
-            raise MinifluxError(f"{method} {path} failed with {exc.code}: {_error_message(exc)}") from exc
+            hint = " (check api_key)" if exc.code in (401, 403) else ""
+            raise MinifluxError(f"{method} {path} failed with {exc.code}: {_error_message(exc)}{hint}") from exc
         except OSError as exc:
             raise MinifluxError(f"{method} {path} failed: {exc}") from exc
         return json.loads(raw) if raw else None

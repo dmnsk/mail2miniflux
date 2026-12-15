@@ -151,6 +151,31 @@ class ProcessorTest(unittest.TestCase):
         self.assertEqual(client.entries, [])
         self.assertEqual(mailbox.archived, [b"1"])
 
+    def test_category_is_matched_like_miniflux_ignoring_case(self):
+        client = FakeClient(categories=[{"id": 3, "title": "newsletter"}])
+        _, processor = build({b"1": make_mail()}, client)
+        stats = processor.run()
+
+        self.assertEqual((stats.imported, stats.failed), (1, 0))
+        self.assertEqual(client.created_categories, [])
+        self.assertEqual(client.created_feeds[0][1], 3)
+
+    def test_expected_errors_are_one_line_with_subject_and_sender(self):
+        client = FakeClient()
+
+        def reject(feed_id, entry):
+            raise MinifluxError("POST /feeds/101/entries/import failed with 400: bad entry")
+
+        client.import_entry = reject
+        _, processor = build({b"1": make_mail(subject="Issue 7")}, client)
+        with self.assertLogs("mail2miniflux.processor", level="ERROR") as logs:
+            stats = processor.run()
+
+        self.assertEqual(stats.failed, 1)
+        self.assertEqual(len(logs.records), 1)
+        self.assertIsNone(logs.records[0].exc_info)
+        self.assertIn('"Issue 7" from news@example.com not imported: POST /feeds/101/entries/import failed', logs.output[0])
+
     def test_failing_rename_hint_does_not_fail_the_message(self):
         client = FakeClient()
         mailbox, processor = build({b"1": make_mail()}, client)

@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Protocol
 
 from .config import Settings
 from .feeds import FeedRegistry
+from .imap import ImapError
 from .message import ParsedMail, parse_mail
 from .miniflux import MinifluxClient, MinifluxError
 from .render import build_content, build_entry_url
@@ -38,15 +39,21 @@ class Processor:
         self._mailbox = mailbox
         self._client = client
         self._registry = registry
+        self._label = ""
 
     def run(self) -> RunStats:
         stats = RunStats()
         for uid in self._mailbox.uids():
+            self._label = f"message uid={uid.decode()}"
             try:
                 imported = self._process(uid)
-            except Exception:
+            except (MinifluxError, ImapError) as exc:
                 stats.failed += 1
-                logger.exception("failed to process message uid=%s", uid.decode())
+                logger.error("%s not imported: %s", self._label, exc)
+            except Exception as exc:
+                stats.failed += 1
+                logger.error("%s not imported, unexpected error: %r (use -vv for details)", self._label, exc,
+                             exc_info=logger.isEnabledFor(logging.DEBUG))
             else:
                 if imported:
                     stats.imported += 1
@@ -57,6 +64,7 @@ class Processor:
     def _process(self, uid: bytes) -> bool:
         """Handle one message. Returns False if its feed is disabled and nothing was imported."""
         mail = parse_mail(self._mailbox.fetch(uid))
+        self._label = f'"{mail.subject}" from {mail.sender_address}'
         route = route_mail(mail, self._settings)
         feed_id, created = self._registry.resolve(route.key, route.title, route.site_url)
         if self._registry.is_disabled(feed_id):
