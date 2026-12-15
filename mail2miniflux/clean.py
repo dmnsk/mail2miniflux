@@ -38,6 +38,18 @@ HIDDEN_STYLE = re.compile(
     r"|(?<![\w-])(?:max-height|max-width|opacity)\s*:\s*0(?:\.0+)?(?:px|pt|em|rem|%)?\s*(?:;|!|$)",
     re.IGNORECASE,
 )
+# The footer starts at the first block in the last part of the text that mentions one of these.
+FOOTER_MARKER = re.compile(
+    r"abmeld|abbestell|unsubscribe|opt[- ]?out|impressum|imprint|datenschutz|privacy"
+    r"|geschäftsführer|handelsregister|\bhrb\b|amtsgericht|©|all rights reserved|alle rechte vorbehalten"
+    r"|manage (?:your )?(?:preferences|subscription)|update (?:your )?(?:preferences|profile)"
+    r"|no longer (?:wish|want) to receive|nicht mehr erhalten",
+    re.IGNORECASE,
+)
+FOOTER_FROM = 0.5
+INLINE = frozenset({"a", "b", "strong", "i", "em", "u", "br", "small", "sub", "sup", "abbr", "cite", "code", "q", "img"})
+FOOTER_MIN_TEXT = 300
+FOOTER_DROP = frozenset({"img", "picture", "video", "audio", "iframe", "svg", "hr"})
 INVISIBLE = re.compile(r"[\s­͏​-‏⁠﻿]+")
 MAX_DEPTH = 200
 
@@ -82,10 +94,104 @@ def clean_html(html: str) -> str:
     builder = _Builder()
     builder.feed(html)
     builder.close()
-    root = Node("#root", children=_flatten(builder.root.children, data_table=False))
+    root = Node("#root", children=_set_footer_apart(_flatten(builder.root.children, data_table=False)))
     if not _has_content(root):
         return html
     return _serialize(root.children).strip()
+
+
+def _set_footer_apart(children: list) -> list:
+    """Put the footer (unsubscribe, imprint, ...) behind a rule, in small type and without images."""
+    total = _length(Node("#root", children=children))
+    if total < FOOTER_MIN_TEXT:
+        return children
+    kept, footer = _split_footer(children, 0, total)
+    kept, footer = _ungroup(kept), _without_media(_ungroup(footer))
+    if not footer or not _has_content(Node("#footer", children=footer)):
+        return children
+    while kept and (isinstance(kept[-1], str) and not INVISIBLE.sub("", kept[-1]) or isinstance(kept[-1], Node) and kept[-1].tag in ("br", "hr")):
+        kept = kept[:-1]
+    return kept + [Node("hr"), Node("small", children=footer)]
+
+
+def _group_runs(children: list) -> list:
+    """Wrap lines of running text (separated by single line breaks) into one block each."""
+    result: list = []
+    run: list = []
+
+    def flush() -> None:
+        if len(run) > 1:
+            result.append(Node("#run", children=list(run)))
+        else:
+            result.extend(run)
+        run.clear()
+
+    for child in children:
+        if isinstance(child, Node) and child.tag not in INLINE:
+            flush()
+            result.append(child)
+            continue
+        run.append(child)
+        if isinstance(child, Node) and child.tag == "br":
+            earlier = [item for item in run[:-1] if not (isinstance(item, str) and not item.strip())]
+            if earlier and isinstance(earlier[-1], Node) and earlier[-1].tag == "br":
+                flush()
+    flush()
+    return result
+
+
+def _ungroup(children: list) -> list:
+    result: list = []
+    for child in children:
+        if isinstance(child, Node):
+            child = Node(child.tag, child.attrs, _ungroup(child.children))
+            if child.tag == "#run":
+                result.extend(child.children)
+                continue
+        result.append(child)
+    return result
+
+
+def _split_footer(children: list, start: int, total: int, group: bool = True):
+    if group:
+        children = _group_runs(children)
+    position = start
+    for index, child in enumerate(children):
+        size = _length(child)
+        if size and position + size > total * FOOTER_FROM and FOOTER_MARKER.search(_text(child)):
+            if isinstance(child, Node) and child.tag in ("div", "#run"):
+                inner_kept, inner_footer = _split_footer(child.children, position, total, group=child.tag == "div")
+                if inner_footer:
+                    kept = children[:index] + ([Node(child.tag, children=inner_kept)] if inner_kept else [])
+                    return kept, inner_footer + children[index + 1:]
+            if position >= total * FOOTER_FROM:
+                while index > 0 and _length(children[index - 1]) == 0:
+                    index -= 1  # logos and spacers just above the text belong to the footer
+                return children[:index], children[index:]
+        position += size
+    return children, []
+
+
+def _without_media(children: list) -> list:
+    result: list = []
+    for child in children:
+        if isinstance(child, str):
+            result.append(child)
+        elif child.tag not in FOOTER_DROP:
+            inner = Node(child.tag, child.attrs, _without_media(child.children))
+            if child.tag not in REMOVE_IF_EMPTY and child.tag != "div" or _has_content(inner):
+                result.append(inner)
+    return result
+
+
+def _text(node) -> str:
+    if isinstance(node, str):
+        return node
+    return " ".join(_text(child) for child in node.children)
+
+
+def _length(node) -> int:
+    return len(INVISIBLE.sub("", _text(node)))
 
 
 def _flatten(children: list, data_table: bool) -> list:

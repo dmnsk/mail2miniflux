@@ -57,6 +57,40 @@ class HiddenAndEmptyTest(unittest.TestCase):
         self.assertEqual(clean_html("<p>a<br><br><br><br>b</p>"), "<p>a<br><br>b</p>")
 
 
+ARTICLE = "<p>" + "Interesting sentence number one. " * 20 + "</p>"
+
+
+class FooterTest(unittest.TestCase):
+    def test_sets_the_footer_apart_in_small_type(self):
+        footer = '<p>You can <a href="https://x.example/u">unsubscribe</a> at any time.</p>'
+        result = clean_html(ARTICLE + footer)
+        self.assertEqual(result, ARTICLE + "<hr><small>" + footer + "</small>")
+
+    def test_footer_loses_images_and_links_that_only_held_them(self):
+        footer = '<a href="https://x.example"><img src="https://x.example/logo.png" width="200"></a><p>Impressum | <a href="https://x.example/u">Abmelden</a></p>'
+        result = clean_html(ARTICLE + footer)
+        self.assertIn("<hr><small><p>Impressum | <a href=\"https://x.example/u\">Abmelden</a></p></small>", result)
+        self.assertNotIn("logo.png", result)
+
+    def test_images_in_the_body_stay(self):
+        result = clean_html('<img src="https://x.example/a.png" width="600">' + ARTICLE + "<p>Unsubscribe</p>")
+        self.assertIn("a.png", result)
+
+    def test_marker_in_the_first_half_does_not_start_a_footer(self):
+        html = "<p>Our privacy policy changed.</p>" + ARTICLE + ARTICLE
+        self.assertNotIn("<small>", clean_html(html))
+
+    def test_short_mails_are_left_alone(self):
+        self.assertEqual(clean_html("<p>Please unsubscribe.</p>"), "<p>Please unsubscribe.</p>")
+
+    def test_finds_the_footer_inside_a_wrapper_div(self):
+        html = "<table><tr><td>" + ARTICLE + "<p>Datenschutz</p></td></tr></table>"
+        self.assertEqual(clean_html(html), "<div>" + ARTICLE + "</div><hr><small><p>Datenschutz</p></small>")
+
+    def test_footer_without_text_after_removing_images_is_ignored(self):
+        self.assertNotIn("<small>", clean_html(ARTICLE + '<p><img src="https://x.example/unsubscribe.png" alt="x"></p>'))
+
+
 class MarkupTest(unittest.TestCase):
     def test_drops_head_styles_scripts_and_comments(self):
         html = "<html><head><title>T</title><style>p{color:red}</style></head><body><!-- c --><script>x()</script><p>Hi</p></body></html>"
