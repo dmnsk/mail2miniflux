@@ -73,3 +73,19 @@ cd ~/mail2miniflux && git pull && python3 -m pip install --user .
 ```
 
 On Uberspace 7, use `python3.14` here too.
+
+## Tests
+
+The folder `tests` contains automatic checks. They feed the program made-up emails and a pretend Miniflux
+and compare the results with what is expected. You do not need them to use mail2miniflux, but they tell you
+within a second whether a change has broken something.
+
+Run all checks from the project folder:
+
+```bash
+python3 -m unittest
+```
+
+If the last line says `OK`, everything works. `FAILED` lists which check found a problem.
+
+MIT License
