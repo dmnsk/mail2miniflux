@@ -73,11 +73,3 @@ cd ~/mail2miniflux && git pull && python3 -m pip install --user .
 ```
 
 On Uberspace 7, use `python3.14` here too.
-
-## Development
-
-```bash
-python3 -m unittest
-```
-
-MIT License
