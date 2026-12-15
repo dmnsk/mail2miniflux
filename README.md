@@ -14,6 +14,12 @@ or deleted for good if you set `after_import = delete`.
 You need Python 3.9+, a Miniflux API key and a mailbox for your newsletters.
 All mails in that mailbox are imported, so use a dedicated one.
 
+## Status
+
+This is a personal project. My modest Python skills received a jetpack from Claude, who wrote most of the code
+while I steered and tested. It is still in the testing phase, and any productive use is **at your own risk**.
+Back up your mailbox first, and stay with `after_import = archive` until you trust it. Deleted mails stay deleted.
+
 ## Installation
 
 These instructions are tailored to [Uberspace](https://uberspace.de). Other Linux or macOS systems with cron
