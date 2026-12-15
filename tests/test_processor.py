@@ -82,11 +82,7 @@ class ProcessorTest(unittest.TestCase):
         self.assertEqual(client.renamed, [(101, "Example News")])
         self.assertEqual(client.site_urls, [(101, "https://example.com")])
         self.assertEqual(client.refreshed, [101])
-        (hint_feed_id, hint), (feed_id, entry) = client.entries
-        self.assertEqual(hint_feed_id, 101)
-        self.assertEqual(hint["external_id"], "mail2miniflux:welcome:101")
-        self.assertEqual(hint["published_at"], entry["published_at"] - 1)
-        self.assertIn("https://github.com/dmnsk/mail2miniflux", hint["content"])
+        [(feed_id, entry)] = client.entries
         self.assertEqual(feed_id, 101)
         self.assertEqual(entry["title"], "Issue 1")
         self.assertEqual(entry["status"], "unread")
@@ -109,7 +105,7 @@ class ProcessorTest(unittest.TestCase):
         _, processor = build(messages, client)
         processor.run()
         self.assertEqual(len(client.created_feeds), 1)
-        self.assertEqual(len(client.entries), 3)
+        self.assertEqual(len(client.entries), 2)
 
     def test_failed_message_stays_in_mailbox(self):
         client = FakeClient(fail_import=True)
@@ -127,8 +123,6 @@ class ProcessorTest(unittest.TestCase):
         calls = []
 
         def flaky(feed_id, entry):
-            if entry["external_id"].startswith("mail2miniflux:welcome:"):
-                return
             calls.append(entry["title"])
             if len(calls) == 1:
                 raise RuntimeError("boom")
@@ -175,23 +169,6 @@ class ProcessorTest(unittest.TestCase):
         self.assertEqual(len(logs.records), 1)
         self.assertIsNone(logs.records[0].exc_info)
         self.assertIn('"Issue 7" from news@example.com not imported: POST /feeds/101/entries/import failed', logs.output[0])
-
-    def test_failing_rename_hint_does_not_fail_the_message(self):
-        client = FakeClient()
-        mailbox, processor = build({b"1": make_mail()}, client)
-        original = client.import_entry
-
-        def reject_hint(feed_id, entry):
-            if entry["external_id"].startswith("mail2miniflux:welcome:"):
-                raise MinifluxError("boom")
-            original(feed_id, entry)
-
-        client.import_entry = reject_hint
-        with self.assertLogs("mail2miniflux.processor", level="WARNING"):
-            stats = processor.run()
-
-        self.assertEqual((stats.imported, stats.failed), (1, 0))
-        self.assertEqual(mailbox.archived, [b"1"])
 
     def test_failing_icon_does_not_fail_the_message(self):
         client = FakeClient()

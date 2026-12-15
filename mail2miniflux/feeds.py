@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Dict, Optional, Set, Tuple
+from typing import Dict, Optional, Set
 from urllib.parse import urlencode
 
 from .miniflux import MinifluxClient, MinifluxError
@@ -18,19 +18,17 @@ class FeedRegistry:
         self._feed_ids: Optional[Dict[str, int]] = None
         self._disabled_ids: Set[int] = set()
 
-    def resolve(self, key: str, title: str, site_url: Optional[str] = None) -> Tuple[int, bool]:
-        """Return the feed id and whether the feed was created by this call."""
+    def resolve(self, key: str, title: str, site_url: Optional[str] = None) -> int:
         feed_url = self._feed_url(key)
         feed_ids = self._known_feeds()
-        created = feed_url not in feed_ids
-        if created:
+        if feed_url not in feed_ids:
             feed_id = self._client.create_feed(feed_url, self._category())
             self._client.rename_feed(feed_id, title)
             feed_ids[feed_url] = feed_id
             logger.info("created feed %r", title)
             if site_url:
                 self._set_icon(feed_id, site_url)
-        return feed_ids[feed_url], created
+        return feed_ids[feed_url]
 
     def _set_icon(self, feed_id: int, site_url: str) -> None:
         try:

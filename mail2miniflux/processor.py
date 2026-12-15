@@ -11,7 +11,6 @@ from .message import ParsedMail, parse_mail
 from .miniflux import MinifluxClient, MinifluxError
 from .render import build_content, build_entry_url
 from .routing import Route, route_mail
-from .welcome import welcome_entry
 
 logger = logging.getLogger(__name__)
 
@@ -66,22 +65,13 @@ class Processor:
         mail = parse_mail(self._mailbox.fetch(uid))
         self._label = f'"{mail.subject}" from {mail.sender_address}'
         route = route_mail(mail, self._settings)
-        feed_id, created = self._registry.resolve(route.key, route.title, route.site_url)
+        feed_id = self._registry.resolve(route.key, route.title, route.site_url)
         if self._registry.is_disabled(feed_id):
             self._mailbox.dispose(uid)
             return False
-        if created and route.named_after_sender:
-            # One second earlier, so that the hint sorts before the first issue.
-            self._import_welcome(feed_id, mail.published_at - 1)
         self._client.import_entry(feed_id, self._entry(mail, route))
         self._mailbox.dispose(uid)
         return True
-
-    def _import_welcome(self, feed_id: int, published_at: int) -> None:
-        try:
-            self._client.import_entry(feed_id, welcome_entry(feed_id, published_at))
-        except MinifluxError as exc:
-            logger.warning("could not add the rename hint to feed %d: %s", feed_id, exc)
 
     def _entry(self, mail: ParsedMail, route: Route) -> Dict[str, Any]:
         return {

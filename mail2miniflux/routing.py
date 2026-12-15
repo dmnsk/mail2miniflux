@@ -17,16 +17,15 @@ class Route:
     key: str
     title: str
     mode: str
-    named_after_sender: bool = False
     site_url: Optional[str] = None
 
 
 def route_mail(mail: ParsedMail, settings: Settings) -> Route:
     for rule in settings.rules:
         if rule.match_from.search(mail.sender_address):
-            return Route(f"rule:{rule.name}", rule.title or mail.sender_name, rule.mode or settings.mode, not rule.title, website_url(mail.sender_address))
+            return Route(f"rule:{rule.name}", rule.title or mail.sender_name, rule.mode or settings.mode, website_url(mail.sender_address))
     site_url = website_url(mail.sender_address)
-    return Route(f"sender:{mail.sender_address}", mail.sender_name, settings.mode, True, site_url)
+    return Route(f"sender:{mail.sender_address}", mail.sender_name, settings.mode, site_url)
 
 
 def website_url(address: str) -> Optional[str]:
