@@ -35,8 +35,12 @@ class HiddenAndEmptyTest(unittest.TestCase):
         self.assertEqual(clean_html(html), "<p>Body</p>")
 
     def test_removes_other_hiding_tricks(self):
-        for style in ("visibility: hidden", "mso-hide:all", "font-size:0px", "opacity:0"):
+        for style in ("visibility: hidden", "mso-hide:all", "max-height:0px", "opacity:0"):
             self.assertEqual(clean_html(f'<span style="{style}">x</span><p>Body</p>'), "<p>Body</p>", style)
+
+    def test_keeps_content_inside_a_font_size_zero_wrapper(self):
+        html = '<table style="font-size:0"><tr><td style="font-size:0px"><p>Body</p></td></tr></table>'
+        self.assertEqual(clean_html(html), "<div><p>Body</p></div>")
 
     def test_keeps_visible_styles_out_but_content_in(self):
         self.assertEqual(clean_html('<p style="color:red;font-size:12px">Hi</p>'), "<p>Hi</p>")

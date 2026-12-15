@@ -32,9 +32,10 @@ ATTRIBUTES: Dict[str, frozenset] = {
     "th": frozenset({"colspan", "rowspan"}),
 }
 NO_ATTRIBUTES: frozenset = frozenset()
+# font-size:0 is deliberately not listed: newsletters set it on the wrapper around the whole content.
 HIDDEN_STYLE = re.compile(
     r"display\s*:\s*none|visibility\s*:\s*hidden|mso-hide\s*:\s*all"
-    r"|(?<![\w-])(?:max-height|max-width|font-size|opacity)\s*:\s*0(?:\.0+)?(?:px|pt|em|rem|%)?\s*(?:;|!|$)",
+    r"|(?<![\w-])(?:max-height|max-width|opacity)\s*:\s*0(?:\.0+)?(?:px|pt|em|rem|%)?\s*(?:;|!|$)",
     re.IGNORECASE,
 )
 INVISIBLE = re.compile(r"[\s­͏​-‏⁠﻿]+")
