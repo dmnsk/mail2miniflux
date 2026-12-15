@@ -36,8 +36,12 @@ class WebVersionTest(unittest.TestCase):
     def test_returns_none_without_matching_link(self):
         self.assertIsNone(find_web_version_url('<a href="https://x.example">Home</a>'))
 
-    def test_entry_url_falls_back_to_message_id(self):
+    def test_entry_url_falls_back_to_the_senders_website(self):
         mail = parse_mail(make_mail())
+        self.assertEqual(build_entry_url(mail), "https://example.com")
+
+    def test_entry_url_uses_message_id_without_a_known_website(self):
+        mail = parse_mail(make_mail(sender="nobody"))
         self.assertEqual(build_entry_url(mail), "mid:issue-1@example.com")
 
 

@@ -9,6 +9,7 @@ from urllib.parse import quote, unquote
 
 from .clean import clean_html
 from .message import InlineImage, ParsedMail
+from .routing import website_url
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,7 @@ def build_entry_url(mail: ParsedMail) -> str:
         web_version = find_web_version_url(mail.html)
         if web_version:
             return web_version
-    return "mid:" + quote(mail.message_id.strip("<>"), safe="@")
+    return website_url(mail.sender_address) or "mid:" + quote(mail.message_id.strip("<>"), safe="@")
 
 
 def embed_inline_images(html: str, images: Dict[str, InlineImage], max_bytes: int) -> str:
