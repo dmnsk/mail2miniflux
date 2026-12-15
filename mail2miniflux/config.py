@@ -134,8 +134,8 @@ def _miniflux_settings(section: configparser.SectionProxy) -> MinifluxSettings:
         url=_required(section, "url"),
         api_key=_required(section, "api_key"),
         placeholder_feed_url=_required(section, "placeholder_feed_url"),
-        category=section.get("category", "Newsletter").strip(),
-        timeout=_integer(section, "timeout", 30),
+        category=section.get("category", "newsletter").strip(),
+        timeout=_integer(section, "timeout", 90),
     )
 
 

@@ -35,7 +35,8 @@ class LoadSettingsTest(unittest.TestCase):
         self.assertEqual(settings.imap.password, "p%ss")
         self.assertEqual(settings.imap.after_import, "archive")
         self.assertEqual(settings.mode, "html")
-        self.assertEqual(settings.miniflux.category, "Newsletter")
+        self.assertEqual(settings.miniflux.category, "newsletter")
+        self.assertEqual(settings.miniflux.timeout, 90)
         self.assertEqual(settings.rules[0].name, "example")
         self.assertEqual(settings.rules[0].mode, "text")
 
